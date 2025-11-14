@@ -1,0 +1,155 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  VENDOR
+  USER
+}
+
+enum VenueSetting {
+  INDOOR
+  OUTDOOR
+  BOTH
+}
+
+enum ClaimStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id         String    @id @default(uuid())
+  email      String    @unique
+  name       String?
+  role       UserRole  @default(USER)
+  vendors    Vendor[]  @relation("OwnerVendors")
+  reviews    Review[]
+  favorites  Favorite[]
+  claims     Claim[]   @relation("UserClaims")
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+}
+
+model Vendor {
+  id               String       @id @default(uuid())
+  ownerId          String?
+  owner            User?        @relation("OwnerVendors", fields: [ownerId], references: [id])
+  name             String
+  slug             String       @unique
+  description      String?
+  categories       Category[]   @relation("VendorCategories")
+  eventTypes       EventType[]  @relation("VendorEventTypes")
+  address          String?
+  city             String?
+  region           String?
+  country          String?
+  latitude         Float?
+  longitude        Float?
+  capacityMin      Int?
+  capacityMax      Int?
+  priceMinCents    Int?
+  priceMaxCents    Int?
+  priceCurrency    String?      @default("USD")
+  venueSetting     VenueSetting @default(BOTH)
+  travelRadiusKm   Int?
+  tags             Tag[]        @relation("VendorTags")
+  photos           Photo[]
+  reviews          Review[]
+  favorites        Favorite[]
+  isFeatured       Boolean      @default(false)
+  isPremium        Boolean      @default(false)
+  published        Boolean      @default(false)
+  stripeProductId  String?
+  stripePriceId    String?
+  claims           Claim[]      @relation("VendorClaims")
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @default(now())
+
+  @@index([slug])
+}
+
+model Category {
+  id         String     @id @default(uuid())
+  name       String
+  slug       String     @unique
+  parentId   String?
+  parent     Category?  @relation("CategoryChildren", fields: [parentId], references: [id])
+  children   Category[] @relation("CategoryChildren")
+  vendors    Vendor[]   @relation("VendorCategories")
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @default(now())
+
+  @@unique([name, parentId])
+}
+
+model EventType {
+  id         String     @id @default(uuid())
+  name       String     @unique
+  slug       String     @unique
+  vendors    Vendor[]   @relation("VendorEventTypes")
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @default(now())
+}
+
+model Tag {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  vendors   Vendor[] @relation("VendorTags")
+  createdAt DateTime @default(now())
+}
+
+model Photo {
+  id        String   @id @default(uuid())
+  vendor    Vendor   @relation(fields: [vendorId], references: [id])
+  vendorId  String
+  url       String
+  alt       String?
+  order     Int?     @default(0)
+  createdAt DateTime @default(now())
+}
+
+model Review {
+  id        String   @id @default(uuid())
+  vendor    Vendor   @relation(fields: [vendorId], references: [id])
+  vendorId  String
+  author    User     @relation(fields: [authorId], references: [id])
+  authorId  String
+  rating    Int
+  title     String?
+  body      String?
+  approved  Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model Favorite {
+  id        String   @id @default(uuid())
+  user      User     @relation(fields: [userId], references: [id])
+  userId    String
+  vendor    Vendor   @relation(fields: [vendorId], references: [id])
+  vendorId  String
+  createdAt DateTime @default(now())
+
+  @@unique([userId, vendorId])
+}
+
+model Claim {
+  id        String     @id @default(uuid())
+  vendor    Vendor     @relation("VendorClaims", fields: [vendorId], references: [id])
+  vendorId  String
+  user      User?      @relation("UserClaims", fields: [userId], references: [id])
+  userId    String?
+  email     String
+  message   String?
+  status    ClaimStatus @default(PENDING)
+  createdAt DateTime   @default(now())
+
+  @@index([vendorId])
+}

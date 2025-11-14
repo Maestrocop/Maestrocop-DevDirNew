@@ -1,0 +1,8 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* simple container */
+.container {
+  @apply mx-auto px-4;
+}
